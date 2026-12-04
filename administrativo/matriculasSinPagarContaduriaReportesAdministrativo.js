@@ -2,7 +2,11 @@ const SUPABASE_URL = 'https://ysodorfyloeodalkkphn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_F_Ro8XGajrgNbBdlRPaTvQ_hZHiOOhO';
 
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const CACHE_MATRICULAS_SIN_PAGAR = 'cache_matriculas_sin_pagar_san_pedro_v1';
+const CACHE_MATRICULAS_SIN_PAGAR = 'cache_matriculas_sin_pagar_san_pedro_v2';
+const MESES_LECTIVOS_NOMBRES = [
+    'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre'
+];
 
 // --- MENÚ LATERAL Y SUBMENÚS ---
 const btnAbrirMenu = document.getElementById('btnAbrirMenu');
@@ -84,6 +88,18 @@ function formatearCapitalizado(val) {
     return limpio.charAt(0).toUpperCase() + limpio.slice(1).toLowerCase();
 }
 
+function inferirDebeDesde(item) {
+    if (item.debe_desde && String(item.debe_desde).trim()) {
+        return formatearCapitalizado(item.debe_desde);
+    }
+    const acum = Number(item.matriculas_acumuladas);
+    if (!Number.isNaN(acum) && acum >= 1 && acum <= 10) {
+        const indiceMes = Math.max(0, Math.min(9, 10 - acum));
+        return MESES_LECTIVOS_NOMBRES[indiceMes];
+    }
+    return 'Febrero';
+}
+
 function renderizarTabla(lista, mensajeVacio = 'No hay matrículas sin pagar registradas.') {
     if (!cuerpoTabla) return;
     cuerpoTabla.innerHTML = '';
@@ -91,7 +107,7 @@ function renderizarTabla(lista, mensajeVacio = 'No hay matrículas sin pagar reg
     if (!lista || lista.length === 0) {
         cuerpoTabla.innerHTML = `
             <tr>
-                <td colspan="7" style="text-align: center; padding: 28px; color: #64748b; font-weight: 600;">
+                <td colspan="8" style="text-align: center; padding: 28px; color: #64748b; font-weight: 600;">
                     ${mensajeVacio}
                 </td>
             </tr>
@@ -108,6 +124,7 @@ function renderizarTabla(lista, mensajeVacio = 'No hay matrículas sin pagar reg
             <td>${item.grado}</td>
             <td>${item.turno}</td>
             <td class="celda-numero">${item.matriculasAcumuladas}</td>
+            <td>${item.debeDesde}</td>
             <td>${item.telefonoTutor}</td>
         `;
         cuerpoTabla.appendChild(fila);
@@ -127,7 +144,7 @@ async function cargarMatriculasSinPagar() {
     try {
         const { data: filasVista, error } = await supabaseClient
             .from('vista_matriculas_sin_pagar_administrativo')
-            .select('ci_estudiante, nivel, paralelo, grado, turno, matriculas_acumuladas, telefono_tutor');
+            .select('ci_estudiante, nivel, paralelo, grado, turno, matriculas_acumuladas, debe_desde, telefono_tutor');
 
         if (error) {
             console.error('Error cargando vista de matrículas sin pagar:', error);
@@ -142,6 +159,7 @@ async function cargarMatriculasSinPagar() {
             grado: item.grado ? formatearCapitalizado(item.grado) : '—',
             turno: item.turno ? formatearCapitalizado(item.turno) : '—',
             matriculasAcumuladas: item.matriculas_acumuladas ?? 1,
+            debeDesde: inferirDebeDesde(item),
             telefonoTutor: item.telefono_tutor || '—'
         }));
 

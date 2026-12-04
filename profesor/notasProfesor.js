@@ -43,8 +43,28 @@ if (!ciGuardado) {
     window.location.href = `../${rolGuardado}/perfil_${rolGuardado}.html`;
 }
 
-// --- RENDERIZADO DE CLASES PARA NOTAS ---
+// --- FILTROS Y RENDERIZADO DE CLASES PARA NOTAS ---
 const listaClasesEl = document.querySelector('.lista-clases');
+const btnBuscar = document.getElementById('btnBuscar');
+const filtroTurnoEl = document.getElementById('filtro-turno');
+const filtroGradoEl = document.getElementById('filtro-grado');
+const filtroNivelEl = document.getElementById('filtro-nivel');
+const filtroParaleloEl = document.getElementById('filtro-paralelo');
+
+let filasClases = [];
+
+function normalizarTexto(val) {
+    return String(val || '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+}
+
+function normalizarNivel(nivelRaw) {
+    const digitos = String(nivelRaw || '').replace(/\D/g, '');
+    return digitos || normalizarTexto(nivelRaw);
+}
 
 function capitalizarTurno(turno) {
     const limpio = (turno || '').trim();
@@ -52,20 +72,37 @@ function capitalizarTurno(turno) {
     return limpio.charAt(0).toUpperCase() + limpio.slice(1).toLowerCase();
 }
 
-function renderizarClasesNotas(clases) {
+function capitalizarTexto(valor, fallback = 'Sin dato') {
+    const limpio = String(valor || '').trim();
+    if (!limpio) return fallback;
+    return limpio.charAt(0).toUpperCase() + limpio.slice(1).toLowerCase();
+}
+
+function renderizarClasesNotas(clases, hayFiltrosActivos = false) {
     if (!listaClasesEl) return;
 
     if (!Array.isArray(clases) || clases.length === 0) {
-        listaClasesEl.innerHTML = `
-            <div class="tarjeta-clase">
-                <div class="info-clase">
-                    <span class="materia-nombre">Sin clases asignadas</span>
-                    <div class="detalles-curso">
-                        <span class="etiqueta-info">No se encontraron materias o cursos para este profesor</span>
+        listaClasesEl.innerHTML = hayFiltrosActivos
+            ? `
+                <div class="tarjeta-clase">
+                    <div class="info-clase">
+                        <span class="materia-nombre">Sin resultados</span>
+                        <div class="detalles-curso">
+                            <span class="etiqueta-info">No se encontraron clases con los filtros seleccionados</span>
+                        </div>
                     </div>
                 </div>
-            </div>
-        `;
+            `
+            : `
+                <div class="tarjeta-clase">
+                    <div class="info-clase">
+                        <span class="materia-nombre">Sin clases asignadas</span>
+                        <div class="detalles-curso">
+                            <span class="etiqueta-info">No se encontraron materias o cursos para este profesor</span>
+                        </div>
+                    </div>
+                </div>
+            `;
         return;
     }
 
@@ -74,6 +111,13 @@ function renderizarClasesNotas(clases) {
             const materia = clase.materia || 'Sin materia';
             const curso = clase.curso_etiqueta || `${clase.nivel || ''}° ${clase.paralelo || ''}`.trim() || 'Sin curso';
             const turno = capitalizarTurno(clase.turno);
+            const gradoTexto = capitalizarTexto(clase.grado, 'Sin grado');
+            const nivelTexto = clase.nivel !== null && clase.nivel !== undefined && String(clase.nivel).trim() !== ''
+                ? String(clase.nivel).trim()
+                : '—';
+            const paraleloTexto = clase.paralelo && String(clase.paralelo).trim() !== ''
+                ? String(clase.paralelo).trim().toUpperCase()
+                : '—';
             const idAsignacion = encodeURIComponent(clase.id_asignacion_docente ?? '');
             const idCurso = encodeURIComponent(clase.id_curso ?? '');
             const idMateria = encodeURIComponent(clase.id_materia ?? '');
@@ -87,6 +131,9 @@ function renderizarClasesNotas(clases) {
                         <span class="materia-nombre">${materia}</span>
                         <div class="detalles-curso">
                             <span class="etiqueta-info">Curso: ${curso}</span>
+                            <span class="etiqueta-info">Grado: ${gradoTexto}</span>
+                            <span class="etiqueta-info">Nivel: ${nivelTexto}</span>
+                            <span class="etiqueta-info">Paralelo: ${paraleloTexto}</span>
                             <span class="etiqueta-info">Turno: ${turno}</span>
                         </div>
                     </div>
@@ -98,6 +145,30 @@ function renderizarClasesNotas(clases) {
             `;
         })
         .join('');
+}
+
+function filtrarClases() {
+    const filtroTurno = normalizarTexto(filtroTurnoEl ? filtroTurnoEl.value : '');
+    const filtroGrado = normalizarTexto(filtroGradoEl ? filtroGradoEl.value : '');
+    const filtroNivel = normalizarNivel(filtroNivelEl ? filtroNivelEl.value : '');
+    const filtroParalelo = normalizarTexto(filtroParaleloEl ? filtroParaleloEl.value : '');
+
+    const hayFiltrosActivos = Boolean(filtroTurno || filtroGrado || filtroNivel || filtroParalelo);
+
+    const filtradas = filasClases.filter((clase) => {
+        const coincideTurno = !filtroTurno || normalizarTexto(clase.turno) === filtroTurno;
+        const coincideGrado = !filtroGrado || normalizarTexto(clase.grado) === filtroGrado;
+        const coincideNivel = !filtroNivel || normalizarNivel(clase.nivel) === filtroNivel;
+        const coincideParalelo = !filtroParalelo || normalizarTexto(clase.paralelo) === filtroParalelo;
+
+        return coincideTurno && coincideGrado && coincideNivel && coincideParalelo;
+    });
+
+    renderizarClasesNotas(filtradas, hayFiltrosActivos);
+}
+
+if (btnBuscar) {
+    btnBuscar.addEventListener('click', filtrarClases);
 }
 
 async function cargarClasesNotas() {
@@ -136,7 +207,8 @@ async function cargarClasesNotas() {
             return;
         }
 
-        renderizarClasesNotas(data || []);
+        filasClases = data || [];
+        renderizarClasesNotas(filasClases, false);
     } catch (err) {
         console.error('Error inesperado cargando clases de notas:', err);
     }

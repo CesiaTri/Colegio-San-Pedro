@@ -1,10 +1,8 @@
 const SUPABASE_URL = 'https://ysodorfyloeodalkkphn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_F_Ro8XGajrgNbBdlRPaTvQ_hZHiOOhO';
 
-// Cliente de Supabase independiente para asistencias del profesor
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-// --- MENÚ LATERAL ---
 const btnAbrirMenu = document.getElementById('btnAbrirMenu');
 const btnCerrarMenu = document.getElementById('btnCerrarMenu');
 const menuLateral = document.getElementById('menuLateral');
@@ -33,8 +31,7 @@ if (btnCerrarSesion) {
     });
 }
 
-// --- VERIFICACIÓN DE SESIÓN Y ROL ---
-const ciGuardado = localStorage.getItem('ci_usuario');
+const ciGuardado = (localStorage.getItem('ci_usuario') || '').trim();
 const rolGuardado = (localStorage.getItem('rol_usuario') || '').trim().toLowerCase();
 
 if (!ciGuardado) {
@@ -43,77 +40,129 @@ if (!ciGuardado) {
     window.location.href = `../${rolGuardado}/perfil_${rolGuardado}.html`;
 }
 
-// --- RENDERIZADO DE CLASES DE ASISTENCIA ---
 const listaClasesEl = document.querySelector('.lista-clases');
 
 function capitalizarTurno(turno) {
-    const limpio = (turno || '').trim();
+    const limpio = String(turno || '').trim();
     if (!limpio) return 'Sin turno';
     return limpio.charAt(0).toUpperCase() + limpio.slice(1).toLowerCase();
 }
 
+function crearTarjetaMensaje(titulo, subtitulo) {
+    const tarjeta = document.createElement('div');
+    tarjeta.className = 'tarjeta-clase';
+
+    const info = document.createElement('div');
+    info.className = 'info-clase';
+
+    const spanTitulo = document.createElement('span');
+    spanTitulo.className = 'materia-nombre';
+    spanTitulo.textContent = titulo;
+    info.appendChild(spanTitulo);
+
+    if (subtitulo) {
+        const detalles = document.createElement('div');
+        detalles.className = 'detalles-curso';
+
+        const etiqueta = document.createElement('span');
+        etiqueta.className = 'etiqueta-info';
+        etiqueta.textContent = subtitulo;
+
+        detalles.appendChild(etiqueta);
+        info.appendChild(detalles);
+    }
+
+    tarjeta.appendChild(info);
+    return tarjeta;
+}
+
 function renderizarClases(clases) {
     if (!listaClasesEl) return;
+    listaClasesEl.innerHTML = '';
 
     if (!Array.isArray(clases) || clases.length === 0) {
-        listaClasesEl.innerHTML = `
-            <div class="tarjeta-clase">
-                <div class="info-clase">
-                    <span class="materia-nombre">Sin clases asignadas</span>
-                    <div class="detalles-curso">
-                        <span class="etiqueta-info">No se encontraron materias o cursos para este profesor</span>
-                    </div>
-                </div>
-            </div>
-        `;
+        listaClasesEl.appendChild(
+            crearTarjetaMensaje(
+                'Sin clases asignadas',
+                'No se encontraron materias o cursos para este profesor'
+            )
+        );
         return;
     }
 
-    listaClasesEl.innerHTML = clases
-        .map((clase) => {
-            const materia = clase.materia || 'Sin materia';
-            const curso = clase.curso_etiqueta || `${clase.nivel || ''}° ${clase.paralelo || ''}`.trim() || 'Sin curso';
-            const turno = capitalizarTurno(clase.turno);
-            const idAsignacion = encodeURIComponent(clase.id_asignacion_docente ?? '');
-            const idCurso = encodeURIComponent(clase.id_curso ?? '');
-            const idMateria = encodeURIComponent(clase.id_materia ?? '');
-            const gestion = encodeURIComponent(clase.gestion ?? '');
+    clases.forEach((clase) => {
+        const materia = String(clase.materia || '').trim() || 'Sin materia';
+        const curso = String(clase.curso_etiqueta || '').trim()
+            || `${clase.nivel || ''}° ${clase.paralelo || ''}`.trim()
+            || 'Sin curso';
+        const turno = capitalizarTurno(clase.turno);
 
-            const params = `asignacion=${idAsignacion}&curso=${idCurso}&materia=${idMateria}&gestion=${gestion}&nombreMateria=${encodeURIComponent(materia)}&nombreCurso=${encodeURIComponent(curso)}&turno=${encodeURIComponent(turno)}`;
+        const params = new URLSearchParams({
+            asignacion: String(clase.id_asignacion_docente ?? ''),
+            curso: String(clase.id_curso ?? ''),
+            materia: String(clase.id_materia ?? ''),
+            gestion: String(clase.gestion ?? ''),
+            nombreMateria: materia,
+            nombreCurso: curso,
+            turno
+        });
 
-            return `
-                <div class="tarjeta-clase">
-                    <div class="info-clase">
-                        <span class="materia-nombre">${materia}</span>
-                        <div class="detalles-curso">
-                            <span class="etiqueta-info">Curso: ${curso}</span>
-                            <span class="etiqueta-info">Turno: ${turno}</span>
-                        </div>
-                    </div>
-                    <div class="acciones-clase">
-                        <a href="ver_asistencias_profesor.html?${params}" class="btn-accion btn-ver">Ver</a>
-                        <a href="registrar_asistencias_profesor.html?${params}" class="btn-accion btn-registrar">Registrar</a>
-                    </div>
-                </div>
-            `;
-        })
-        .join('');
+        const tarjeta = document.createElement('div');
+        tarjeta.className = 'tarjeta-clase';
+
+        const info = document.createElement('div');
+        info.className = 'info-clase';
+
+        const spanMateria = document.createElement('span');
+        spanMateria.className = 'materia-nombre';
+        spanMateria.textContent = materia;
+
+        const detalles = document.createElement('div');
+        detalles.className = 'detalles-curso';
+
+        const spanCurso = document.createElement('span');
+        spanCurso.className = 'etiqueta-info';
+        spanCurso.textContent = `Curso: ${curso}`;
+
+        const spanTurno = document.createElement('span');
+        spanTurno.className = 'etiqueta-info';
+        spanTurno.textContent = `Turno: ${turno}`;
+
+        detalles.appendChild(spanCurso);
+        detalles.appendChild(spanTurno);
+        info.appendChild(spanMateria);
+        info.appendChild(detalles);
+
+        const acciones = document.createElement('div');
+        acciones.className = 'acciones-clase';
+
+        const linkVer = document.createElement('a');
+        linkVer.href = `ver_asistencias_profesor.html?${params.toString()}`;
+        linkVer.className = 'btn-accion btn-ver';
+        linkVer.textContent = 'Ver';
+
+        const linkRegistrar = document.createElement('a');
+        linkRegistrar.href = `registrar_asistencias_profesor.html?${params.toString()}`;
+        linkRegistrar.className = 'btn-accion btn-registrar';
+        linkRegistrar.textContent = 'Registrar';
+
+        acciones.appendChild(linkVer);
+        acciones.appendChild(linkRegistrar);
+
+        tarjeta.appendChild(info);
+        tarjeta.appendChild(acciones);
+        listaClasesEl.appendChild(tarjeta);
+    });
 }
 
 async function cargarClasesAsistencia() {
     if (!ciGuardado || !listaClasesEl) return;
 
-    listaClasesEl.innerHTML = `
-        <div class="tarjeta-clase">
-            <div class="info-clase">
-                <span class="materia-nombre">Cargando clases...</span>
-            </div>
-        </div>
-    `;
+    listaClasesEl.innerHTML = '';
+    listaClasesEl.appendChild(crearTarjetaMensaje('Cargando clases...', ''));
 
     try {
-        const ciNumerico = Number(ciGuardado);
-        const filtroCi = Number.isNaN(ciNumerico) ? ciGuardado : ciNumerico;
+        const filtroCi = /^\d+$/.test(ciGuardado) ? Number.parseInt(ciGuardado, 10) : ciGuardado;
 
         const { data, error } = await supabaseClient
             .from('vista_clases_profesor')
@@ -123,23 +172,23 @@ async function cargarClasesAsistencia() {
 
         if (error) {
             console.error('Error consultando vista_clases_profesor:', error);
-            listaClasesEl.innerHTML = `
-                <div class="tarjeta-clase">
-                    <div class="info-clase">
-                        <span class="materia-nombre">Error al cargar las clases</span>
-                        <div class="detalles-curso">
-                            <span class="etiqueta-info">Intenta recargar la página</span>
-                        </div>
-                    </div>
-                </div>
-            `;
+            listaClasesEl.innerHTML = '';
+            listaClasesEl.appendChild(
+                crearTarjetaMensaje('Error al cargar las clases', 'Intenta recargar la página')
+            );
             return;
         }
 
         renderizarClases(data || []);
     } catch (err) {
         console.error('Error inesperado al cargar clases de asistencia:', err);
+        listaClasesEl.innerHTML = '';
+        listaClasesEl.appendChild(
+            crearTarjetaMensaje('Error al cargar las clases', 'Intenta recargar la página')
+        );
     }
 }
 
-cargarClasesAsistencia();
+if (ciGuardado && (!rolGuardado || rolGuardado === 'profesor')) {
+    cargarClasesAsistencia();
+}

@@ -61,6 +61,85 @@ function verificarSesionAdmin() {
     return true;
 }
 
+// --- FUNCIONES DE VALIDACIÓN ---
+function normalizarEspacios(valor) {
+    return String(valor || '').trim().replace(/\s+/g, ' ');
+}
+
+function validarCi(ciRaw, etiqueta = 'CI') {
+    const limpio = String(ciRaw || '').trim();
+    if (!/^\d{6,12}$/.test(limpio)) {
+        return { valido: false, ciNumero: null, error: `${etiqueta} debe contener solo números (entre 6 y 12 dígitos).` };
+    }
+    const ciNumero = Number.parseInt(limpio, 10);
+    if (!Number.isSafeInteger(ciNumero) || ciNumero <= 0) {
+        return { valido: false, ciNumero: null, error: `Ingrese un ${etiqueta} válido.` };
+    }
+    return { valido: true, ciNumero, error: null };
+}
+
+function validarNombrePersona(valorRaw, etiqueta) {
+    const limpio = normalizarEspacios(valorRaw);
+    if (limpio.length < 2 || limpio.length > 80) {
+        return { valido: false, valor: '', error: `${etiqueta} debe tener entre 2 y 80 caracteres.` };
+    }
+    if (!/^[A-Za-zÁÉÍÓÚÜáéíóúüÑñ]+(?:[\s'-][A-Za-zÁÉÍÓÚÜáéíóúüÑñ]+)*$/.test(limpio)) {
+        return { valido: false, valor: '', error: `${etiqueta} solo puede contener letras y espacios válidos.` };
+    }
+    return { valido: true, valor: limpio, error: null };
+}
+
+function validarTelefono(telRaw) {
+    const limpio = normalizarEspacios(telRaw);
+    if (!/^[0-9+\-\s()]{7,18}$/.test(limpio)) {
+        return { valido: false, valor: '', error: 'Ingrese un número de teléfono válido (entre 7 y 18 caracteres).' };
+    }
+    const soloDigitos = limpio.replace(/\D/g, '');
+    if (soloDigitos.length < 7 || soloDigitos.length > 15) {
+        return { valido: false, valor: '', error: 'El teléfono debe tener entre 7 y 15 dígitos.' };
+    }
+    if (/^(\d)\1+$/.test(soloDigitos)) {
+        return { valido: false, valor: '', error: 'Ingrese un número de teléfono real, no dígitos repetidos.' };
+    }
+    return { valido: true, valor: limpio, error: null };
+}
+
+function validarDireccion(dirRaw) {
+    const limpio = normalizarEspacios(dirRaw);
+    if (limpio.length < 4 || limpio.length > 150) {
+        return { valido: false, valor: '', error: 'La dirección debe tener entre 4 y 150 caracteres.' };
+    }
+    if (!/[A-Za-zÁÉÍÓÚÜáéíóúüÑñ]/.test(limpio)) {
+        return { valido: false, valor: '', error: 'La dirección debe incluir texto descriptivo.' };
+    }
+    if (!/^[A-Za-zÁÉÍÓÚÜáéíóúüÑñ0-9\s#.,°/-]+$/.test(limpio)) {
+        return { valido: false, valor: '', error: 'La dirección contiene caracteres no permitidos.' };
+    }
+    return { valido: true, valor: limpio, error: null };
+}
+
+function validarCorreo(correoRaw) {
+    const limpio = String(correoRaw || '').trim().toLowerCase();
+    if (limpio.length < 6 || limpio.length > 120) {
+        return { valido: false, valor: '', error: 'Ingrese un correo electrónico válido.' };
+    }
+    if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,10}$/.test(limpio)) {
+        return { valido: false, valor: '', error: 'Ingrese un correo electrónico con formato válido (ej. tutor@colegio.edu.bo).' };
+    }
+    return { valido: true, valor: limpio, error: null };
+}
+
+function validarParentesco(relRaw) {
+    const limpio = normalizarEspacios(relRaw);
+    if (limpio.length < 2 || limpio.length > 50) {
+        return { valido: false, valor: '', error: 'La relación con el estudiante debe tener entre 2 y 50 caracteres.' };
+    }
+    if (!/^[A-Za-zÁÉÍÓÚÜáéíóúüÑñ\s/()-]+$/.test(limpio)) {
+        return { valido: false, valor: '', error: 'La relación con el estudiante solo puede contener letras y separadores válidos.' };
+    }
+    return { valido: true, valor: limpio, error: null };
+}
+
 // --- VERIFICADOR DE CI DE ALUMNOS ---
 const selectCantidadHijos = document.getElementById('cantidad-hijos');
 const contenedorHijos = document.getElementById('contenedorHijos');
@@ -87,19 +166,13 @@ async function verificarCiEstudianteEnBD(indice) {
     const estadoEl = document.getElementById(`estado-ci-${indice}`);
     if (!inputCi || !estadoEl) return { valido: false, ci: null, idEstudiante: null };
 
-    const ciLimpio = inputCi.value.replace(/\D/g, '').trim();
-    const ciNumero = Number.parseInt(ciLimpio, 10);
-
-    if (!ciLimpio || Number.isNaN(ciNumero) || ciNumero <= 0) {
-        marcarEstadoCiAlumno(
-            inputCi,
-            estadoEl,
-            'error',
-            'CI inválido: ingrese un número de CI de estudiante registrado.'
-        );
+    const validacionCi = validarCi(inputCi.value, 'El CI del estudiante');
+    if (!validacionCi.valido) {
+        marcarEstadoCiAlumno(inputCi, estadoEl, 'error', validacionCi.error);
         return { valido: false, ci: null, idEstudiante: null };
     }
 
+    const ciNumero = validacionCi.ciNumero;
     marcarEstadoCiAlumno(inputCi, estadoEl, 'pendiente', 'Verificando CI del estudiante...');
 
     try {
@@ -214,61 +287,101 @@ if (verificarSesionAdmin() && formTutor) {
     formTutor.addEventListener('submit', async function (event) {
         event.preventDefault();
 
-        const ciLimpio = document.getElementById('ci').value.replace(/\D/g, '').trim();
-        const ciNumero = Number.parseInt(ciLimpio, 10);
-        const nombres = document.getElementById('nombres').value.trim();
-        const apellidos = document.getElementById('apellidos').value.trim();
-        const telefono = document.getElementById('telefono').value.trim();
-        const direccion = document.getElementById('direccion').value.trim();
-        const correo = document.getElementById('correo').value.trim().toLowerCase();
-        const cantidadHijos = Number.parseInt(selectCantidadHijos.value, 10) || 0;
+        const ciRaw = document.getElementById('ci').value;
+        const nombresRaw = document.getElementById('nombres').value;
+        const apellidosRaw = document.getElementById('apellidos').value;
+        const telefonoRaw = document.getElementById('telefono').value;
+        const direccionRaw = document.getElementById('direccion').value;
+        const correoRaw = document.getElementById('correo').value;
+        const cantidadHijos = Number.parseInt(selectCantidadHijos.value, 10);
 
         mensajeAlerta.style.display = 'none';
 
-        if (!ciLimpio || Number.isNaN(ciNumero) || ciNumero <= 0 || !nombres || !apellidos || !telefono || !direccion || !correo) {
-            mostrarAlerta('No se pudo guardar al tutor: complete todos los datos personales obligatorios con un CI numérico válido.', 'error');
+        const validacionCi = validarCi(ciRaw, 'El CI del tutor');
+        if (!validacionCi.valido) {
+            mostrarAlerta(`No se pudo guardar al tutor: ${validacionCi.error}`, 'error');
             return;
         }
 
-        const correoValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo);
-        if (!correoValido) {
-            mostrarAlerta('No se pudo guardar al tutor: ingrese un correo electrónico válido.', 'error');
+        const validacionNombres = validarNombrePersona(nombresRaw, 'Los nombres');
+        if (!validacionNombres.valido) {
+            mostrarAlerta(`No se pudo guardar al tutor: ${validacionNombres.error}`, 'error');
             return;
         }
 
-        const telefonoValido = /^[0-9+\-\s]{7,15}$/.test(telefono);
-        if (!telefonoValido) {
-            mostrarAlerta('No se pudo guardar al tutor: ingrese un número de teléfono válido.', 'error');
+        const validacionApellidos = validarNombrePersona(apellidosRaw, 'Los apellidos');
+        if (!validacionApellidos.valido) {
+            mostrarAlerta(`No se pudo guardar al tutor: ${validacionApellidos.error}`, 'error');
             return;
         }
+
+        const validacionTelefono = validarTelefono(telefonoRaw);
+        if (!validacionTelefono.valido) {
+            mostrarAlerta(`No se pudo guardar al tutor: ${validacionTelefono.error}`, 'error');
+            return;
+        }
+
+        const validacionDireccion = validarDireccion(direccionRaw);
+        if (!validacionDireccion.valido) {
+            mostrarAlerta(`No se pudo guardar al tutor: ${validacionDireccion.error}`, 'error');
+            return;
+        }
+
+        const validacionCorreo = validarCorreo(correoRaw);
+        if (!validacionCorreo.valido) {
+            mostrarAlerta(`No se pudo guardar al tutor: ${validacionCorreo.error}`, 'error');
+            return;
+        }
+
+        if (!Number.isInteger(cantidadHijos) || cantidadHijos < 0 || cantidadHijos > 5) {
+            mostrarAlerta('No se pudo guardar al tutor: seleccione una cantidad de hijos válida.', 'error');
+            return;
+        }
+
+        const ciNumero = validacionCi.ciNumero;
+        const nombres = validacionNombres.valor;
+        const apellidos = validacionApellidos.valor;
+        const telefono = validacionTelefono.valor;
+        const direccion = validacionDireccion.valor;
+        const correo = validacionCorreo.valor;
 
         // Validar todos los hijos y verificar sus CIs en Supabase antes de guardar
         const hijos = [];
-        let hayErrorHijo = false;
+        const erroresHijos = [];
+        const cisVistos = new Set();
 
         for (let i = 1; i <= cantidadHijos; i++) {
-            const relacionEstudiante = document.getElementById(`relacion-estudiante-${i}`).value.trim();
+            const relacionRaw = document.getElementById(`relacion-estudiante-${i}`).value;
+            const validacionRel = validarParentesco(relacionRaw);
             const verificacion = await verificarCiEstudianteEnBD(i);
 
             if (!verificacion.valido || !verificacion.idEstudiante) {
-                hayErrorHijo = true;
+                erroresHijos.push(`Hijo/Estudiante ${i}: CI de estudiante inválido o no registrado.`);
+            } else if (cisVistos.has(verificacion.ci)) {
+                const inputCiEl = document.getElementById(`ci-estudiante-${i}`);
+                const estadoEl = document.getElementById(`estado-ci-${i}`);
+                marcarEstadoCiAlumno(inputCiEl, estadoEl, 'error', `El CI ${verificacion.ci} está repetido en otra casilla.`);
+                erroresHijos.push(`Hijo/Estudiante ${i}: CI ${verificacion.ci} repetido.`);
+            } else {
+                cisVistos.add(verificacion.ci);
             }
 
-            if (!relacionEstudiante) {
-                hayErrorHijo = true;
-                mostrarAlerta(`Complete la relación con el estudiante del hijo/estudiante ${i}.`, 'error');
+            if (!validacionRel.valido) {
+                erroresHijos.push(`Hijo/Estudiante ${i}: ${validacionRel.error}`);
             }
 
-            hijos.push({
-                indice: i,
-                ciEstudiante: verificacion.ci,
-                idEstudiante: verificacion.idEstudiante,
-                relacionEstudiante
-            });
+            if (verificacion.valido && verificacion.idEstudiante && validacionRel.valido) {
+                hijos.push({
+                    indice: i,
+                    ciEstudiante: verificacion.ci,
+                    idEstudiante: verificacion.idEstudiante,
+                    relacionEstudiante: validacionRel.valor
+                });
+            }
         }
 
-        if (hayErrorHijo) {
-            mostrarAlerta('Revise los campos señalados en rojo: uno o más CI de estudiantes no son válidos o no existen.', 'error');
+        if (erroresHijos.length > 0) {
+            mostrarAlerta(`Revise los datos de los hijos: ${erroresHijos.join(' | ')}`, 'error');
             return;
         }
 
@@ -374,7 +487,7 @@ if (verificarSesionAdmin() && formTutor) {
                         .insert({
                             id_tutor: idTutor,
                             id_estudiante: hijo.idEstudiante,
-                            parentesco: hijo.relacionEstudiante.slice(0, 50)
+                            parentesco: hijo.relacionEstudiante
                         });
 
                     if (relacionError) {

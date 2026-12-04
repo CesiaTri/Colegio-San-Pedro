@@ -3,6 +3,15 @@ const SUPABASE_KEY = 'sb_publishable_F_Ro8XGajrgNbBdlRPaTvQ_hZHiOOhO';
 
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+function limpiarSesionAnterior() {
+    localStorage.removeItem('ci_usuario');
+    localStorage.removeItem('rol_usuario');
+    localStorage.removeItem('perfil_usuario');
+}
+
+// Borra cualquier sesión anterior que haya quedado abierta al entrar al index
+limpiarSesionAnterior();
+
 document.getElementById('formLogin').addEventListener('submit', async function (event) {
     event.preventDefault();
 
@@ -41,10 +50,10 @@ document.getElementById('formLogin').addEventListener('submit', async function (
             return;
         }
 
+        limpiarSesionAnterior();
         localStorage.setItem('ci_usuario', ci);
         localStorage.setItem('rol_usuario', nombreRol);
 
-        // Como index.html ya está dentro de colegio-san-pedro, va directo a ./nombrerol/perfil_nombrerol.html
         window.location.href = `./${nombreRol}/perfil_${nombreRol}.html`;
     } catch (err) {
         console.error('Error al iniciar sesión:', err);

@@ -66,6 +66,13 @@ const selecciones = {
     grado: ''
 };
 
+const VALORES_PERMITIDOS = {
+    curso: ['1', '2', '3', '4', '5', '6'],
+    paralelo: ['A', 'B', 'C'],
+    turno: ['Mañana', 'Tarde'],
+    grado: ['Primaria', 'Secundaria']
+};
+
 document.querySelectorAll('.grupo-botones').forEach((grupo) => {
     const nombreGrupo = grupo.dataset.grupo;
     const botones = grupo.querySelectorAll('.btn-opcion');
@@ -83,16 +90,75 @@ document.querySelectorAll('.grupo-botones').forEach((grupo) => {
 const inputFecha = document.getElementById('fecha-matricula');
 const inputGestion = document.getElementById('gestion');
 
-function establecerFechaHoy() {
+function obtenerFechaHoyStr() {
     const hoy = new Date();
     const anio = hoy.getFullYear();
     const mes = String(hoy.getMonth() + 1).padStart(2, '0');
     const dia = String(hoy.getDate()).padStart(2, '0');
-    inputFecha.value = `${anio}-${mes}-${dia}`;
-    inputGestion.value = `${anio}`;
+    return `${anio}-${mes}-${dia}`;
+}
+
+function establecerFechaHoy() {
+    const hoy = new Date();
+    inputFecha.value = obtenerFechaHoyStr();
+    inputGestion.value = `${hoy.getFullYear()}`;
 }
 
 establecerFechaHoy();
+
+// --- FUNCIONES DE VALIDACIÓN ---
+function validarCiFormato(ciRaw) {
+    const limpio = String(ciRaw || '').trim();
+    if (!/^\d{6,12}$/.test(limpio)) {
+        return { valido: false, ciNumero: null, error: 'El CI debe contener solo números (entre 6 y 12 dígitos).' };
+    }
+    const ciNumero = Number.parseInt(limpio, 10);
+    if (!Number.isSafeInteger(ciNumero) || ciNumero <= 0) {
+        return { valido: false, ciNumero: null, error: 'Ingrese un número de CI válido.' };
+    }
+    return { valido: true, ciNumero, error: null };
+}
+
+function validarFechaMatricula(fechaStr) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fechaStr || '').trim())) {
+        return 'Ingrese una fecha válida.';
+    }
+    const [anio, mes, dia] = fechaStr.split('-').map(Number);
+    const fecha = new Date(anio, mes - 1, dia);
+
+    if (
+        fecha.getFullYear() !== anio ||
+        fecha.getMonth() !== mes - 1 ||
+        fecha.getDate() !== dia
+    ) {
+        return 'La fecha ingresada no existe en el calendario.';
+    }
+
+    const hoy = new Date();
+    hoy.setHours(23, 59, 59, 999);
+    if (fecha > hoy) {
+        return 'La fecha de matrícula no puede ser una fecha futura.';
+    }
+
+    if (anio < 2000 || anio > 2100) {
+        return 'El año de la fecha de matrícula debe estar entre 2000 y 2100.';
+    }
+
+    return null;
+}
+
+function validarGestion(gestionRaw) {
+    const limpio = String(gestionRaw || '').trim();
+    if (!/^\d{4}$/.test(limpio)) {
+        return 'La gestión debe ser un año válido de 4 dígitos (ej. 2026).';
+    }
+    const anioActual = new Date().getFullYear();
+    const gestionNum = Number.parseInt(limpio, 10);
+    if (Number.isNaN(gestionNum) || gestionNum < 2000 || gestionNum > anioActual + 1) {
+        return `La gestión debe estar entre 2000 y ${anioActual + 1}.`;
+    }
+    return null;
+}
 
 // --- VERIFICAR CI DE ESTUDIANTE EN SUPABASE ---
 const inputCiEstudiante = document.getElementById('ci-estudiante');
@@ -116,14 +182,13 @@ function marcarEstadoCiAlumno(tipo, texto) {
 }
 
 async function buscarEstudiantePorCi(ciRaw) {
-    const ciLimpio = String(ciRaw || '').replace(/\D/g, '').trim();
-    const ciNumero = Number.parseInt(ciLimpio, 10);
-
-    if (!ciLimpio || Number.isNaN(ciNumero) || ciNumero <= 0) {
-        marcarEstadoCiAlumno('error', 'Ingrese un CI numérico válido del estudiante.');
+    const validacionCi = validarCiFormato(ciRaw);
+    if (!validacionCi.valido) {
+        marcarEstadoCiAlumno('error', validacionCi.error);
         return { valido: false, ci: null, idEstudiante: null };
     }
 
+    const ciNumero = validacionCi.ciNumero;
     marcarEstadoCiAlumno('pendiente', 'Verificando estudiante...');
 
     try {
@@ -230,40 +295,49 @@ if (verificarSesionAdmin() && formMatricula) {
 
         const ciRaw = inputCiEstudiante.value.trim();
         const fecha = inputFecha.value.trim();
-        const gestionTexto = inputGestion.value.replace(/\D/g, '').trim();
-        const gestionNumero = Number.parseInt(gestionTexto, 10);
+        const gestionTexto = inputGestion.value.trim();
 
         mensajeAlerta.style.display = 'none';
 
-        if (!ciRaw) {
-            mostrarAlerta('No se pudo guardar la matrícula: ingrese el CI del estudiante.', 'error');
+        const validacionCi = validarCiFormato(ciRaw);
+        if (!validacionCi.valido) {
+            mostrarAlerta(`No se pudo guardar la matrícula: ${validacionCi.error}`, 'error');
             return;
         }
 
-        if (!selecciones.curso) {
-            mostrarAlerta('No se pudo guardar la matrícula: seleccione un curso (1 a 6).', 'error');
+        if (!VALORES_PERMITIDOS.curso.includes(selecciones.curso)) {
+            mostrarAlerta('No se pudo guardar la matrícula: seleccione un curso válido (1 a 6).', 'error');
             return;
         }
 
-        if (!selecciones.paralelo) {
-            mostrarAlerta('No se pudo guardar la matrícula: seleccione un paralelo (A, B o C).', 'error');
+        if (!VALORES_PERMITIDOS.paralelo.includes(selecciones.paralelo)) {
+            mostrarAlerta('No se pudo guardar la matrícula: seleccione un paralelo válido (A, B o C).', 'error');
             return;
         }
 
-        if (!selecciones.turno) {
-            mostrarAlerta('No se pudo guardar la matrícula: seleccione un turno (Mañana o Tarde).', 'error');
+        if (!VALORES_PERMITIDOS.turno.includes(selecciones.turno)) {
+            mostrarAlerta('No se pudo guardar la matrícula: seleccione un turno válido (Mañana o Tarde).', 'error');
             return;
         }
 
-        if (!selecciones.grado) {
-            mostrarAlerta('No se pudo guardar la matrícula: seleccione un grado (Primaria o Secundaria).', 'error');
+        if (!VALORES_PERMITIDOS.grado.includes(selecciones.grado)) {
+            mostrarAlerta('No se pudo guardar la matrícula: seleccione un grado válido (Primaria o Secundaria).', 'error');
             return;
         }
 
-        if (!fecha || !gestionTexto || Number.isNaN(gestionNumero)) {
-            mostrarAlerta('No se pudo guardar la matrícula: complete la fecha y una gestión numérica válida.', 'error');
+        const errorFecha = validarFechaMatricula(fecha);
+        if (errorFecha) {
+            mostrarAlerta(`No se pudo guardar la matrícula: ${errorFecha}`, 'error');
             return;
         }
+
+        const errorGestion = validarGestion(gestionTexto);
+        if (errorGestion) {
+            mostrarAlerta(`No se pudo guardar la matrícula: ${errorGestion}`, 'error');
+            return;
+        }
+
+        const gestionNumero = Number.parseInt(gestionTexto, 10);
 
         btnGuardar.disabled = true;
         btnGuardar.textContent = 'Guardando...';

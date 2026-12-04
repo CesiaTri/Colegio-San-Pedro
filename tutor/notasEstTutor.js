@@ -189,7 +189,7 @@ async function cargarNotasEstudianteTutor() {
 
         const { data: notasData, error: notasErr } = await supabaseClient
             .from('vista_notas_estudiante_tutor')
-            .select('id_nota, trimestre, puntaje, id_matricula, gestion, id_estudiante, ci_tutor, curso_completo, turno, id_materia, nombre_materia')
+            .select('id_nota, trimestre, puntaje, id_matricula, gestion, id_estudiante, ci_tutor, nombre_completo_estudiante, nombres_estudiante, apellidos_estudiante, curso_completo, turno, id_materia, nombre_materia')
             .eq('id_estudiante', filtroEst)
             .eq('ci_tutor', filtroCiTutor);
 
@@ -213,7 +213,13 @@ async function cargarNotasEstudianteTutor() {
             return;
         }
 
-        renderizarEncabezadoEstudiante(filasNotas[0]);
+        renderizarEncabezadoEstudiante({
+            ...estudianteSel,
+            ...filasNotas[0],
+            nombre_completo_estudiante: filasNotas[0].nombre_completo_estudiante || estudianteSel.nombre_completo_estudiante,
+            nombres_estudiante: filasNotas[0].nombres_estudiante || estudianteSel.nombres_estudiante,
+            apellidos_estudiante: filasNotas[0].apellidos_estudiante || estudianteSel.apellidos_estudiante
+        });
 
         const mapaMaterias = new Map();
         for (const fila of filasNotas) {

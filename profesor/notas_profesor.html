@@ -178,23 +178,99 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            padding: 40px 20px;
+            padding: 35px 25px;
+            gap: 25px;
+            max-width: 1000px;
+            width: 100%;
+            margin: 0 auto;
         }
 
+        .titulo-pagina {
+            color: #1e3a8a;
+            font-size: 28px;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        /* --- PANEL DE FILTROS (ESTILO REPORTES CURSOS) --- */
+        .panel-filtros {
+            background-color: #ffffff;
+            width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            padding: 25px;
+            border-top: 5px solid #1e3a8a;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: flex-end;
+            justify-content: center;
+        }
+
+        .grupo-filtro {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-width: 150px;
+            flex: 1;
+        }
+
+        .grupo-filtro label {
+            font-size: 12px;
+            font-weight: 700;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+
+        .select-filtro {
+            padding: 10px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #1e293b;
+            background-color: #f8fafc;
+            cursor: pointer;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .select-filtro:focus {
+            outline: none;
+            border-color: #1e3a8a;
+            box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.15);
+            background-color: #ffffff;
+        }
+
+        .btn-buscar {
+            background-color: #1e3a8a;
+            color: white;
+            border: none;
+            padding: 11px 28px;
+            border-radius: 6px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            height: 41px;
+        }
+
+        .btn-buscar:hover {
+            background-color: #1d4ed8;
+        }
+
+        /* --- PANEL DE CLASES --- */
         .panel-notas {
             background-color: #ffffff;
             width: 100%;
-            max-width: 800px;
             border-radius: 10px;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-            padding: 35px 40px;
-            border-top: 5px solid #1e3a8a;
+            padding: 30px 35px;
         }
 
         .panel-notas h2 {
             color: #1e3a8a;
-            font-size: 24px;
-            margin-bottom: 25px;
+            font-size: 22px;
+            margin-bottom: 22px;
             padding-bottom: 12px;
             border-bottom: 1px solid #e2e8f0;
         }
@@ -213,6 +289,7 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 15px;
             transition: box-shadow 0.2s;
         }
 
@@ -234,7 +311,8 @@
 
         .detalles-curso {
             display: flex;
-            gap: 12px;
+            flex-wrap: wrap;
+            gap: 10px;
             font-size: 13px;
             font-weight: 600;
             color: #64748b;
@@ -250,6 +328,7 @@
         .acciones-clase {
             display: flex;
             gap: 10px;
+            flex-shrink: 0;
         }
 
         .btn-accion {
@@ -281,6 +360,17 @@
         .btn-registrar:hover {
             background-color: #a7f3d0;
         }
+
+        @media (max-width: 680px) {
+            .tarjeta-clase {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .panel-notas {
+                padding: 22px 20px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -302,7 +392,7 @@
                 <span>Colegio "San Pedro"</span>
                 <button type="button" class="btn-cerrar-menu" id="btnCerrarMenu">&times;</button>
             </div>
-            
+
             <nav class="lista-opciones">
                 <a href="perfil_profesor.html" class="opcion-menu">Perfil</a>
                 <a href="password_profesor.html" class="opcion-menu">Cambiar Contraseña</a>
@@ -321,9 +411,58 @@
 
     <!-- CONTENIDO PRINCIPAL: NOTAS -->
     <main class="contenedor-contenido">
+        <h1 class="titulo-pagina">Notas</h1>
+
+        <!-- PANEL DE FILTROS -->
+        <section class="panel-filtros">
+            <div class="grupo-filtro">
+                <label for="filtro-turno">Turno</label>
+                <select id="filtro-turno" class="select-filtro">
+                    <option value="">Todos</option>
+                    <option value="Mañana">Mañana</option>
+                    <option value="Tarde">Tarde</option>
+                </select>
+            </div>
+
+            <div class="grupo-filtro">
+                <label for="filtro-grado">Grado</label>
+                <select id="filtro-grado" class="select-filtro">
+                    <option value="">Todos</option>
+                    <option value="Primaria">Primaria</option>
+                    <option value="Secundaria">Secundaria</option>
+                </select>
+            </div>
+
+            <div class="grupo-filtro">
+                <label for="filtro-nivel">Nivel</label>
+                <select id="filtro-nivel" class="select-filtro">
+                    <option value="">Todos</option>
+                    <option value="1">1ro</option>
+                    <option value="2">2do</option>
+                    <option value="3">3ro</option>
+                    <option value="4">4to</option>
+                    <option value="5">5to</option>
+                    <option value="6">6to</option>
+                </select>
+            </div>
+
+            <div class="grupo-filtro">
+                <label for="filtro-paralelo">Paralelo</label>
+                <select id="filtro-paralelo" class="select-filtro">
+                    <option value="">Todos</option>
+                    <option value="A">A</option>
+                    <option value="B">B</option>
+                    <option value="C">C</option>
+                </select>
+            </div>
+
+            <button type="button" class="btn-buscar" id="btnBuscar">Buscar</button>
+        </section>
+
+        <!-- LISTA DE CLASES -->
         <section class="panel-notas">
-            <h2>Notas</h2>
-            
+            <h2>Clases asignadas</h2>
+
             <div class="lista-clases">
                 <div class="tarjeta-clase">
                     <div class="info-clase">
