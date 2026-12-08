@@ -287,19 +287,32 @@
             text-transform: uppercase;
         }
 
-        .grupo-input input {
+        .grupo-input input,
+        .grupo-input select {
             width: 100%;
             padding: 11px 14px;
             border: 1px solid #cbd5e1;
             border-radius: 6px;
             font-size: 15px;
             color: #1e293b;
-            transition: border-color 0.3s;
+            background-color: #ffffff;
+            transition: border-color 0.3s, background-color 0.2s;
         }
 
-        .grupo-input input:focus {
+        .grupo-input select {
+            cursor: pointer;
+        }
+
+        .grupo-input input:focus,
+        .grupo-input select:focus {
             outline: none;
             border-color: #1e3a8a;
+        }
+
+        .grupo-input select.seleccionada {
+            border-color: #1e3a8a;
+            background-color: #eff6ff;
+            font-weight: 600;
         }
 
         .btn-guardar {
@@ -448,8 +461,10 @@
                 </div>
 
                 <div class="grupo-input">
-                    <label for="especialidad">Especialidad</label>
-                    <input type="text" id="especialidad" name="especialidad" placeholder="Ej. Matemáticas y Física" required>
+                    <label for="especialidad">Especialidad (Materia)</label>
+                    <select id="especialidad" name="especialidad" required>
+                        <option value="">Cargando materias...</option>
+                    </select>
                 </div>
 
                 <button type="submit" class="btn-guardar" id="btnGuardar">Guardar</button>

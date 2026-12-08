@@ -3,8 +3,8 @@ const SUPABASE_KEY = 'sb_publishable_F_Ro8XGajrgNbBdlRPaTvQ_hZHiOOhO';
 
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-// ID del rol Estudiante en la tabla rol: (1, Administrativo), (2, Estudiante), (3, Profesor), (4, Tutor)
-const ID_ROL_ESTUDIANTE = 2;
+// ID del rol Estudiante en la tabla rol: (1, Administrativo), (2, Profesor), (3, Estudiante), (4, Tutor)
+const ID_ROL_ESTUDIANTE = 3;
 
 // --- MENÚ LATERAL Y SUBMENÚS ---
 const btnAbrirMenu = document.getElementById('btnAbrirMenu');

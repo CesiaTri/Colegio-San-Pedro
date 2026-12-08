@@ -3,8 +3,9 @@ const SUPABASE_KEY = 'sb_publishable_F_Ro8XGajrgNbBdlRPaTvQ_hZHiOOhO';
 
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-// ID del rol Profesor en la tabla rol: (1, Administrativo), (2, Estudiante), (3, Profesor), (4, Tutor)
-const ID_ROL_PROFESOR = 3;
+// ID del rol Profesor en la tabla rol: (1, Administrativo), (2, Profesor), (3, Estudiante), (4, Tutor)
+const ID_ROL_PROFESOR = 2;
+const CACHE_MATERIAS_PROFESOR = 'cache_materias_registro_profesor_san_pedro';
 
 // --- MENÚ LATERAL Y SUBMENÚS ---
 const btnAbrirMenu = document.getElementById('btnAbrirMenu');
@@ -59,6 +60,103 @@ function verificarSesionAdmin() {
     }
 
     return true;
+}
+
+// --- SELECT DE ESPECIALIDAD / MATERIAS ---
+const selectEspecialidad = document.getElementById('especialidad');
+
+function actualizarEstiloSeleccionMateria() {
+    if (!selectEspecialidad) return;
+    if (selectEspecialidad.value) {
+        selectEspecialidad.classList.add('seleccionada');
+    } else {
+        selectEspecialidad.classList.remove('seleccionada');
+    }
+}
+
+function poblarSelectMaterias(listaNombres) {
+    if (!selectEspecialidad) return;
+
+    const valorPrevio = selectEspecialidad.value;
+    const unicosOrdenados = Array.from(
+        new Set(
+            (listaNombres || [])
+                .map((m) => String(m || '').trim())
+                .filter((m) => m.length > 0 && m !== '—')
+        )
+    ).sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+
+    selectEspecialidad.innerHTML = '<option value="">Seleccione una materia...</option>';
+
+    unicosOrdenados.forEach((nombreMateria) => {
+        const option = document.createElement('option');
+        option.value = nombreMateria;
+        option.textContent = nombreMateria;
+        selectEspecialidad.appendChild(option);
+    });
+
+    if (valorPrevio && unicosOrdenados.includes(valorPrevio)) {
+        selectEspecialidad.value = valorPrevio;
+    }
+
+    actualizarEstiloSeleccionMateria();
+}
+
+async function cargarMateriasDelColegio() {
+    if (!selectEspecialidad) return;
+
+    try {
+        const cached = localStorage.getItem(CACHE_MATERIAS_PROFESOR);
+        if (cached) {
+            poblarSelectMaterias(JSON.parse(cached));
+        }
+    } catch (_) {
+        // Ignorar errores de caché
+    }
+
+    try {
+        const { data: materiasCatalogo, error: matError } = await supabaseClient
+            .from('materia')
+            .select('nombre')
+            .order('nombre');
+
+        const nombres = [];
+        if (!matError && Array.isArray(materiasCatalogo)) {
+            materiasCatalogo.forEach((m) => {
+                if (m.nombre) nombres.push(m.nombre);
+            });
+        }
+
+        if (nombres.length === 0) {
+            const { data: vistaFilas } = await supabaseClient
+                .from('vista_reporte_profesores_administrativo')
+                .select('materia');
+
+            (vistaFilas || []).forEach((fila) => {
+                if (fila.materia) nombres.push(fila.materia);
+            });
+        }
+
+        if (nombres.length > 0) {
+            poblarSelectMaterias(nombres);
+            try {
+                localStorage.setItem(CACHE_MATERIAS_PROFESOR, JSON.stringify(nombres));
+            } catch (_) {
+                // Ignorar errores de caché
+            }
+        } else if (!selectEspecialidad.options.length || selectEspecialidad.options[0].value === 'Cargando materias...') {
+            selectEspecialidad.innerHTML = '<option value="">No hay materias disponibles</option>';
+        }
+    } catch (err) {
+        console.error('Error cargando materias:', err);
+        if (!selectEspecialidad.options.length || selectEspecialidad.options[0].value === 'Cargando materias...') {
+            selectEspecialidad.innerHTML = '<option value="">Error al cargar materias</option>';
+        }
+    }
+}
+
+if (selectEspecialidad) {
+    selectEspecialidad.addEventListener('change', actualizarEstiloSeleccionMateria);
 }
 
 // --- FUNCIONES DE VALIDACIÓN ---
@@ -131,14 +229,11 @@ function validarCorreo(correoRaw) {
 
 function validarEspecialidad(espRaw) {
     const limpio = normalizarEspacios(espRaw);
+    if (!limpio) {
+        return { valido: false, valor: '', error: 'Seleccione una materia como especialidad.' };
+    }
     if (limpio.length < 2 || limpio.length > 100) {
         return { valido: false, valor: '', error: 'La especialidad debe tener entre 2 y 100 caracteres.' };
-    }
-    if (!/[A-Za-zÁÉÍÓÚÜáéíóúüÑñ]{2}/.test(limpio)) {
-        return { valido: false, valor: '', error: 'Ingrese una especialidad válida.' };
-    }
-    if (!/^[A-Za-zÁÉÍÓÚÜáéíóúüÑñ0-9\s,&./()-]+$/.test(limpio)) {
-        return { valido: false, valor: '', error: 'La especialidad contiene caracteres no permitidos.' };
     }
     return { valido: true, valor: limpio, error: null };
 }
@@ -156,6 +251,10 @@ function mostrarAlerta(texto, tipo) {
         : 'mensaje-alerta alerta-exito';
 }
 
+if (verificarSesionAdmin()) {
+    cargarMateriasDelColegio();
+}
+
 if (verificarSesionAdmin() && formProfesor) {
     formProfesor.addEventListener('submit', async function (event) {
         event.preventDefault();
@@ -166,7 +265,7 @@ if (verificarSesionAdmin() && formProfesor) {
         const telefonoRaw = document.getElementById('telefono').value;
         const direccionRaw = document.getElementById('direccion').value;
         const correoRaw = document.getElementById('correo').value;
-        const especialidadRaw = document.getElementById('especialidad').value;
+        const especialidadRaw = selectEspecialidad ? selectEspecialidad.value : '';
 
         mensajeAlerta.style.display = 'none';
 
@@ -282,7 +381,7 @@ if (verificarSesionAdmin() && formProfesor) {
                 }
             }
 
-            // 3. Crear usuario inicial para el profesor (contraseña por defecto = CI, rol = 3 Profesor)
+            // 3. Crear usuario inicial para el profesor (contraseña por defecto = CI, rol = 2 Profesor)
             const { data: usuarioExistente } = await supabaseClient
                 .from('usuario')
                 .select('ci_persona')
@@ -312,6 +411,7 @@ if (verificarSesionAdmin() && formProfesor) {
 
             mostrarAlerta(`¡Profesor ${nombres} ${apellidos} (${especialidad}) guardado correctamente! Contraseña inicial: ${ciNumero}`, 'exito');
             formProfesor.reset();
+            actualizarEstiloSeleccionMateria();
         } catch (err) {
             console.error('Error inesperado al guardar profesor:', err);
             mostrarAlerta('Ocurrió un error al comunicarse con Supabase.', 'error');
